@@ -4,7 +4,7 @@ import { buildCookieOptions, getApiBaseUrl } from '@/lib/session';
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const upstream = await fetch(`${getApiBaseUrl()}/api/auth/register`, {
+    const upstream = await fetch(`${getApiBaseUrl()}/api/v1/auth/register`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),

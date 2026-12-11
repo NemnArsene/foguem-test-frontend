@@ -12,7 +12,7 @@ export async function GET() {
   }
 
   try {
-    const upstream = await fetch(`${getApiBaseUrl()}/api/auth/me`, {
+    const upstream = await fetch(`${getApiBaseUrl()}/api/v1/auth/me`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',

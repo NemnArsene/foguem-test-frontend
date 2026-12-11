@@ -7,7 +7,7 @@ type RouteContext = {
 
 async function handleProxy(request: NextRequest, context: RouteContext) {
   const { path } = await context.params;
-  const targetUrl = new URL(`${getApiBaseUrl()}/api/${path.join('/')}`);
+  const targetUrl = new URL(`${getApiBaseUrl()}/api/v1/${path.join('/')}`);
   targetUrl.search = request.nextUrl.search;
 
   const headers = new Headers();
