@@ -34,6 +34,23 @@ export interface UserSummary extends UserProfile {
   createdAt: string;
 }
 
+export interface UserAuthorizationItem {
+  code: string;
+  key: string;
+  label: string;
+  description: string;
+  resource: string;
+  action: string;
+  enabled: boolean;
+  assigned: boolean;
+  roleDefault: boolean;
+}
+
+export interface UserDetail extends UserSummary {
+  updatedAt: string;
+  authorizations: UserAuthorizationItem[];
+}
+
 export interface Product {
   id: string;
   name: string;

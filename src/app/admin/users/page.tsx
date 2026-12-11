@@ -1,9 +1,11 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import {
   Search,
   Trash2,
+  Eye,
   FileSpreadsheet,
   FileText,
   ChevronLeft,
@@ -177,6 +179,7 @@ export default function AdminUsersPage() {
                     <th className="px-4 py-3">Name</th>
                     <th className="px-4 py-3">Email</th>
                     <th className="px-4 py-3">Role</th>
+                    <th className="px-4 py-3">Status</th>
                     <th className="px-4 py-3">Region</th>
                     <th className="px-4 py-3">Created at</th>
                     <th className="px-4 py-3 text-right">Actions</th>
@@ -187,24 +190,41 @@ export default function AdminUsersPage() {
                     const isSelf = currentUser?.id === item.id;
                     return (
                       <tr key={item.id} className="hover:bg-slate-50/60">
-                        <td className="px-4 py-3 font-medium text-slate-900">{item.fullName}</td>
+                        <td className="px-4 py-3 font-medium text-slate-900">
+                          <Link href={`/admin/users/${item.id}`} className="hover:underline">
+                            {item.fullName}
+                          </Link>
+                        </td>
                         <td className="px-4 py-3 text-slate-600">{item.email}</td>
                         <td className="px-4 py-3">
                           <Badge variant={item.role === 'ADMIN' ? 'default' : 'neutral'}>{item.role}</Badge>
                         </td>
+                        <td className="px-4 py-3">
+                          <Badge variant={item.enabled ? 'success' : 'danger'}>
+                            {item.enabled ? 'Active' : 'Disabled'}
+                          </Badge>
+                        </td>
                         <td className="px-4 py-3 text-slate-600">{formatRegionLabel(item.region)}</td>
                         <td className="px-4 py-3 text-slate-600">{formatDateTime(item.createdAt)}</td>
                         <td className="px-4 py-3 text-right">
-                          <Button
-                            variant="danger"
-                            size="sm"
-                            disabled={isSelf}
-                            title={isSelf ? 'You cannot delete your own account' : 'Delete user'}
-                            onClick={() => setDeleteTarget(item)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Delete
-                          </Button>
+                          <div className="inline-flex items-center gap-1.5">
+                            <Link href={`/admin/users/${item.id}`}>
+                              <Button variant="outline" size="sm">
+                                <Eye className="h-3.5 w-3.5" />
+                                Details / Edit
+                              </Button>
+                            </Link>
+                            <Button
+                              variant="danger"
+                              size="sm"
+                              disabled={isSelf}
+                              title={isSelf ? 'You cannot delete your own account' : 'Delete user'}
+                              onClick={() => setDeleteTarget(item)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </Button>
+                          </div>
                         </td>
                       </tr>
                     );
