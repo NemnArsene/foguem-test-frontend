@@ -27,6 +27,8 @@ export interface UserProfile {
   role: UserRole;
   phone: string | null;
   region: Region | null;
+  authorizations?: string[];
+  authorizationKeys?: string[];
 }
 
 export interface UserSummary extends UserProfile {
@@ -46,7 +48,7 @@ export interface UserAuthorizationItem {
   roleDefault: boolean;
 }
 
-export interface UserDetail extends UserSummary {
+export interface UserDetail extends Omit<UserSummary, 'authorizations'> {
   updatedAt: string;
   authorizations: UserAuthorizationItem[];
 }

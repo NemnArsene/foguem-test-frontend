@@ -14,6 +14,9 @@ export function Navbar() {
   const items = useCartStore((state) => state.items);
   const cartCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
+  const hasAuth = (code: string) =>
+    user?.authorizations ? user.authorizations.includes(code) : user?.role === 'ADMIN';
+
   const navLinkClass = (href: string) =>
     cn(
       'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm font-medium transition-colors',
@@ -43,16 +46,22 @@ export function Navbar() {
             )}
             {user && user.role === 'ADMIN' && (
               <>
-                <Link href="/admin/products" className={navLinkClass('/admin/products')}>
-                  <Shield className="h-3.5 w-3.5" />
-                  Admin Products
-                </Link>
-                <Link href="/admin/orders" className={navLinkClass('/admin/orders')}>
-                  Admin Orders
-                </Link>
-                <Link href="/admin/users" className={navLinkClass('/admin/users')}>
-                  Admin Users
-                </Link>
+                {hasAuth('PRODUCT:CREATE') && (
+                  <Link href="/admin/products" className={navLinkClass('/admin/products')}>
+                    <Shield className="h-3.5 w-3.5" />
+                    Admin Products
+                  </Link>
+                )}
+                {hasAuth('ORDER:VIEW') && (
+                  <Link href="/admin/orders" className={navLinkClass('/admin/orders')}>
+                    Admin Orders
+                  </Link>
+                )}
+                {hasAuth('USER:VIEW') && (
+                  <Link href="/admin/users" className={navLinkClass('/admin/users')}>
+                    Admin Users
+                  </Link>
+                )}
               </>
             )}
           </nav>
