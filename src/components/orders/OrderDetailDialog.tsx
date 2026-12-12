@@ -1,13 +1,16 @@
+/* eslint-disable @next/next/no-img-element */
 'use client';
 
 import { useEffect, useState } from 'react';
+import { Package } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
 import { OrderStatusBadge } from '@/components/orders/OrderStatusBadge';
 import { ErrorBanner, SkeletonRow } from '@/components/ui/feedback';
-import { apiFetch, ApiClientError } from '@/lib/api-client';
+import { ApiClientError } from '@/lib/api-client';
 import { formatCurrency, formatDateTime } from '@/lib/format';
 import { formatCancellationReason, formatRegionLabel } from '@/lib/labels';
-import type { OrderDetail } from '@/types/api';
+import type { OrderDetail } from '@/models';
+import { orderService } from '@/services';
 
 export function OrderDetailDialog({
   orderId,
@@ -27,7 +30,8 @@ export function OrderDetailDialog({
     let active = true;
     setLoading(true);
     setError(null);
-    apiFetch<OrderDetail>(`/orders/${orderId}`)
+    orderService
+      .getById(orderId)
       .then((data) => {
         if (active) setOrder(data);
       })
@@ -97,7 +101,22 @@ export function OrderDetailDialog({
                 <tbody className="divide-y divide-slate-100">
                   {order.items.map((item) => (
                     <tr key={item.id}>
-                      <td className="px-3 py-2 font-medium text-slate-900">{item.productName}</td>
+                      <td className="px-3 py-2 font-medium text-slate-900">
+                        <div className="flex items-center gap-2.5">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#eceae4]">
+                            {item.productImageUrl ? (
+                              <img
+                                src={item.productImageUrl}
+                                alt={item.productName}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <Package className="h-4 w-4 text-stone-400" />
+                            )}
+                          </div>
+                          <span>{item.productName}</span>
+                        </div>
+                      </td>
                       <td className="px-3 py-2 text-right text-slate-600">{formatCurrency(item.unitPrice)}</td>
                       <td className="px-3 py-2 text-right text-slate-600">{item.quantity}</td>
                       <td className="px-3 py-2 text-right font-semibold text-slate-900">
