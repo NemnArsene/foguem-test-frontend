@@ -76,6 +76,11 @@ export const useCartStore = create<CartState>()(
     {
       name: 'orderly-cart',
       storage: createJSONStorage(() => localStorage),
+      // localStorage is read synchronously during store creation on the client,
+      // while the server always renders an empty cart: hydrating eagerly makes
+      // the first client render differ from the SSR HTML (hydration error).
+      // `CartHydrator` rehydrates right after mount instead.
+      skipHydration: true,
     },
   ),
 );
