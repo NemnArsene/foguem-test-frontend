@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
@@ -13,15 +14,18 @@ import {
   FileText,
   ChevronLeft,
   ChevronRight,
+  ImagePlus,
+  X,
+  Package,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
 import { EmptyState, ErrorBanner, SkeletonRow } from '@/components/ui/feedback';
-import { apiDownload, apiFetch, ApiClientError } from '@/lib/api-client';
+import { apiDownload, apiFetch, apiUpload, ApiClientError } from '@/lib/api-client';
 import { formatCurrency, formatDateTime } from '@/lib/format';
-import type { PageResponse, Product } from '@/types/api';
+import type { PageResponse, Product, ProductImageUploadResponse } from '@/types/api';
 
 const productSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters').max(150),
@@ -48,6 +52,11 @@ export default function AdminProductsPage() {
   const [deleteTarget, setDeleteTarget] = useState<Product | null>(null);
   const [deleting, setDeleting] = useState(false);
 
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
+  const [existingPublicId, setExistingPublicId] = useState<string | null>(null);
+
   const {
     register,
     handleSubmit,
@@ -56,6 +65,12 @@ export default function AdminProductsPage() {
   } = useForm<ProductFormValues>({
     resolver: zodResolver(productSchema),
   });
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   const fetchProducts = useCallback(async () => {
     setLoading(true);
@@ -79,9 +94,18 @@ export default function AdminProductsPage() {
     void fetchProducts();
   }, [fetchProducts]);
 
+  const resetImageState = (imageUrl: string | null, publicId: string | null) => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setSelectedFile(null);
+    setPreviewUrl(null);
+    setExistingImageUrl(imageUrl);
+    setExistingPublicId(publicId);
+  };
+
   const openCreateDialog = () => {
     setEditingProduct(null);
     setFormError(null);
+    resetImageState(null, null);
     reset({ name: '', description: '', price: 1000, stock: 10 });
     setFormOpen(true);
   };
@@ -89,6 +113,7 @@ export default function AdminProductsPage() {
   const openEditDialog = (product: Product) => {
     setEditingProduct(product);
     setFormError(null);
+    resetImageState(product.imageUrl ?? null, product.imagePublicId ?? null);
     reset({
       name: product.name,
       description: product.description ?? '',
@@ -98,18 +123,52 @@ export default function AdminProductsPage() {
     setFormOpen(true);
   };
 
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setFormError('Image file must not exceed 5 MB.');
+      return;
+    }
+    setFormError(null);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setSelectedFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const clearImage = () => {
+    resetImageState(null, null);
+  };
+
   const onSubmitProduct = async (values: ProductFormValues) => {
     setFormError(null);
     try {
+      let imageUrl = existingImageUrl;
+      let imagePublicId = existingPublicId;
+
+      if (selectedFile) {
+        const formData = new FormData();
+        formData.append('file', selectedFile);
+        const uploaded = await apiUpload<ProductImageUploadResponse>('/products/upload-image', formData);
+        imageUrl = uploaded.imageUrl;
+        imagePublicId = uploaded.imagePublicId;
+      }
+
+      const payload = {
+        ...values,
+        imageUrl: imageUrl || null,
+        imagePublicId: imagePublicId || null,
+      };
+
       if (editingProduct) {
         await apiFetch<Product>(`/products/${editingProduct.id}`, {
           method: 'PUT',
-          body: JSON.stringify(values),
+          body: JSON.stringify(payload),
         });
       } else {
         await apiFetch<Product>('/products', {
           method: 'POST',
-          body: JSON.stringify(values),
+          body: JSON.stringify(payload),
         });
       }
       setFormOpen(false);
@@ -144,6 +203,8 @@ export default function AdminProductsPage() {
       setExportError(err instanceof ApiClientError ? err.message : 'Export failed.');
     }
   };
+
+  const activePreview = previewUrl ?? existingImageUrl;
 
   return (
     <div className="space-y-6">
@@ -224,7 +285,7 @@ export default function AdminProductsPage() {
               <table className="w-full text-left text-sm">
                 <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
                   <tr>
-                    <th className="px-4 py-3">Name</th>
+                    <th className="px-4 py-3">Product</th>
                     <th className="px-4 py-3 text-right">Price</th>
                     <th className="px-4 py-3 text-right">Stock</th>
                     <th className="px-4 py-3">Updated</th>
@@ -235,10 +296,25 @@ export default function AdminProductsPage() {
                   {data.content.map((product) => (
                     <tr key={product.id} className="hover:bg-slate-50/60">
                       <td className="px-4 py-3">
-                        <p className="font-semibold text-slate-900">{product.name}</p>
-                        {product.description && (
-                          <p className="max-w-md truncate text-xs text-slate-500">{product.description}</p>
-                        )}
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#eceae4]">
+                            {product.imageUrl ? (
+                              <img
+                                src={product.imageUrl}
+                                alt={product.name}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <Package className="h-5 w-5 text-stone-400" />
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-semibold text-slate-900">{product.name}</p>
+                            {product.description && (
+                              <p className="max-w-md truncate text-xs text-slate-500">{product.description}</p>
+                            )}
+                          </div>
+                        </div>
                       </td>
                       <td className="px-4 py-3 text-right font-medium text-slate-900">
                         {formatCurrency(product.price)}
@@ -298,6 +374,47 @@ export default function AdminProductsPage() {
       >
         <form onSubmit={handleSubmit(onSubmitProduct)} className="space-y-4">
           {formError && <ErrorBanner title="Validation error" message={formError} />}
+
+          <div>
+            <span className="block text-sm font-medium text-slate-700">Product image (Cloudinary)</span>
+            <div className="mt-1.5 flex items-center gap-4">
+              <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-stone-200 bg-[#eceae4]">
+                {activePreview ? (
+                  <>
+                    <img src={activePreview} alt="Product preview" className="h-full w-full object-cover" />
+                    <button
+                      type="button"
+                      onClick={clearImage}
+                      aria-label="Remove image"
+                      className="absolute right-1 top-1 rounded-full bg-neutral-900/80 p-1 text-white hover:bg-neutral-900"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </>
+                ) : (
+                  <ImagePlus className="h-6 w-6 text-stone-400" />
+                )}
+              </div>
+
+              <div className="flex-1">
+                <label
+                  htmlFor="prod-image"
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-2xs hover:bg-slate-50"
+                >
+                  <ImagePlus className="h-4 w-4" />
+                  {activePreview ? 'Replace image' : 'Choose image'}
+                </label>
+                <input
+                  id="prod-image"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/gif"
+                  onChange={handleFileChange}
+                  className="sr-only"
+                />
+                <p className="mt-1.5 text-xs text-slate-500">JPEG, PNG, WebP or GIF up to 5 MB.</p>
+              </div>
+            </div>
+          </div>
 
           <div>
             <label htmlFor="prod-name" className="block text-sm font-medium text-slate-700">

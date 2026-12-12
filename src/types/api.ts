@@ -59,8 +59,15 @@ export interface Product {
   description: string | null;
   price: number;
   stock: number;
+  imageUrl: string | null;
+  imagePublicId: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface ProductImageUploadResponse {
+  imageUrl: string;
+  imagePublicId: string;
 }
 
 export interface OrderClientSummary {

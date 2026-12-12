@@ -52,6 +52,28 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
   return body as T;
 }
 
+export async function apiUpload<T>(path: string, formData: FormData): Promise<T> {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
+  const response = await fetch(`/api/proxy${normalizedPath}`, {
+    method: 'POST',
+    body: formData,
+    cache: 'no-store',
+  });
+
+  if (response.status === 401) {
+    redirectToLoginOnExpiredSession();
+  }
+
+  const contentType = response.headers.get('content-type') ?? '';
+  const body = contentType.includes('application/json') ? await response.json().catch(() => null) : null;
+
+  if (!response.ok) {
+    throw new ApiClientError(body ?? { message: response.statusText }, response.status);
+  }
+
+  return body as T;
+}
+
 export async function apiDownload(path: string, fallbackFilename: string): Promise<void> {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   const response = await fetch(`/api/proxy${normalizedPath}`, {
