@@ -1,13 +1,13 @@
+/* eslint-disable @next/next/no-img-element */
 'use client';
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { ShoppingCart, Check } from 'lucide-react';
-import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
+import { Plus, Check, Package } from 'lucide-react';
 import { useCartStore } from '@/hooks/useCart';
 import { useSession } from '@/hooks/useSession';
 import { formatCurrency } from '@/lib/format';
+import { cn } from '@/lib/utils';
 import type { Product } from '@/types/api';
 
 export function ProductCard({ product }: { product: Product }) {
@@ -19,43 +19,79 @@ export function ProductCard({ product }: { product: Product }) {
   const isAdmin = user?.role === 'ADMIN';
 
   const handleAdd = () => {
+    if (outOfStock) return;
     addItem(product, 1);
     setAdded(true);
     setTimeout(() => setAdded(false), 1200);
   };
 
   return (
-    <div className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-shadow hover:shadow-sm">
+    <article
+      className={cn(
+        'group flex flex-col justify-between rounded-2xl border border-stone-200/90 bg-white p-3.5 shadow-2xs transition-all hover:shadow-md',
+        outOfStock && 'opacity-70',
+      )}
+    >
       <div>
-        <div className="flex items-start justify-between gap-2">
-          <Link href={`/products/${product.id}`} className="text-base font-semibold text-slate-900 hover:underline">
+        <Link
+          href={`/products/${product.id}`}
+          className="relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-xl bg-[#eceae4]"
+        >
+          {product.imageUrl ? (
+            <img
+              src={product.imageUrl}
+              alt={product.name}
+              loading="lazy"
+              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+            />
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-1.5 text-stone-400">
+              <Package className="h-8 w-8 stroke-[1.5]" />
+              <span className="text-[11px] font-medium">No image</span>
+            </div>
+          )}
+        </Link>
+
+        <div className="mt-3.5 px-1">
+          <Link
+            href={`/products/${product.id}`}
+            className="line-clamp-1 text-[15px] font-semibold text-neutral-900 hover:underline"
+          >
             {product.name}
           </Link>
-          {outOfStock ? (
-            <Badge variant="danger">Out of stock</Badge>
-          ) : (
-            <Badge variant="neutral">{product.stock} in stock</Badge>
-          )}
+          <p className="mt-0.5 line-clamp-1 text-xs text-neutral-500">
+            {product.description || 'Quality catalog item'}
+          </p>
         </div>
-        <p className="mt-2 line-clamp-2 text-sm text-slate-600">
-          {product.description || 'No description provided.'}
-        </p>
       </div>
 
-      <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4">
-        <span className="text-base font-bold text-slate-900">{formatCurrency(product.price)}</span>
-        <div className="flex items-center gap-2">
-          <Link href={`/products/${product.id}`}>
-            <Button variant="outline" size="sm">Details</Button>
-          </Link>
-          {!isAdmin && (
-            <Button size="sm" disabled={outOfStock} onClick={handleAdd}>
-              {added ? <Check className="h-3.5 w-3.5" /> : <ShoppingCart className="h-3.5 w-3.5" />}
-              {added ? 'Added' : 'Add'}
-            </Button>
-          )}
+      <div className="mt-4 flex items-center justify-between px-1 pb-0.5">
+        <div className="flex items-baseline gap-2">
+          <span className="text-sm font-bold text-neutral-900">{formatCurrency(product.price)}</span>
+          <span className={cn('text-xs', outOfStock ? 'text-stone-400' : 'text-neutral-500')}>
+            {outOfStock ? 'Out of stock' : `${product.stock} in stock`}
+          </span>
         </div>
+
+        {!isAdmin && (
+          <button
+            type="button"
+            disabled={outOfStock}
+            onClick={handleAdd}
+            aria-label={outOfStock ? `${product.name} out of stock` : `Add ${product.name} to bag`}
+            className={cn(
+              'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-400',
+              outOfStock
+                ? 'cursor-not-allowed border border-stone-300 bg-transparent text-transparent'
+                : added
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-neutral-900 text-white hover:bg-neutral-800',
+            )}
+          >
+            {added ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+          </button>
+        )}
       </div>
-    </div>
+    </article>
   );
 }
