@@ -33,10 +33,22 @@ Application accessible sur `http://localhost:3000`.
 
 ## Pages disponibles
 
-- `/products` et `/products/[id]` : catalogue public paginé, recherche par nom, filtres prix min/max, tri
+- `/products` et `/products/[id]` : catalogue public paginé avec images Cloudinary, recherche par nom, filtres prix min/max + presets, disponibilité (`In stock only`), tri
 - `/login`, `/register` : connexion et inscription client (avec sélection de région)
 - `/cart` et `/checkout` : gestion du panier et confirmation de commande (connexion requise)
 - `/orders` : « My Orders » avec détail et modale d'annulation (`PENDING` uniquement)
-- `/admin/products` : CRUD produits + export Excel / PDF
+- `/admin/products` : CRUD produits avec upload d'image Cloudinary + export Excel / PDF
 - `/admin/orders` : liste filtrable (statut, région, dates, montant, recherche), menu 3 points (Validate / Cancel / View details), export Excel / PDF
-- `/admin/users` : liste et recherche des utilisateurs, suppression douce, export Excel / PDF
+- `/admin/users` et `/admin/users/[id]` : liste, recherche, détail/édition et gestion des autorisations par utilisateur, suppression douce, export Excel / PDF
+
+## Comptes de démonstration
+
+| Rôle | Email | Mot de passe |
+|---|---|---|
+| `ADMIN` | `admin@orderly.local` | Valeur de `ADMIN_PASSWORD` dans le `.env` backend (modifiable via `scripts/seed-admin.ps1`) |
+| `CLIENT` | `alice@orderly.local` | `Client123!` (créé via `scripts/seed-mock-data.ps1` backend) |
+| `CLIENT` | `bob@orderly.local` | `Client123!` (créé via `scripts/seed-mock-data.ps1` backend) |
+
+## CI (GitHub Actions)
+
+[`.github/workflows/ci.yml`](.github/workflows/ci.yml) exécute `npm ci`, `npm test`, `npm run lint` et `npm run build` à chaque `push` / `pull_request` sur `main`.
