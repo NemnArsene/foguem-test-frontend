@@ -11,8 +11,10 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { ErrorBanner } from '@/components/ui/feedback';
 import { useSession } from '@/hooks/useSession';
+import { ApiClientError } from '@/lib/api-client';
 import { REGIONS, REGION_LABELS } from '@/lib/labels';
-import type { ApiErrorPayload, Region, UserProfile } from '@/types/api';
+import type { Region } from '@/models';
+import { authService, toastService } from '@/services';
 
 const registerSchema = z.object({
   firstName: z.string().min(2, 'First name must be at least 2 characters').max(100),
@@ -53,29 +55,25 @@ function RegisterForm() {
   const onSubmit = async (values: RegisterFormValues) => {
     setServerError(null);
     try {
-      const response = await fetch('/api/session/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      });
-      const data = (await response.json()) as { user?: UserProfile } & Partial<ApiErrorPayload>;
-      if (!response.ok || !data.user) {
-        const details = data.details?.map((d) => `${d.field}: ${d.message}`).join(' · ');
-        setServerError(details || data.message || 'Registration failed.');
-        return;
-      }
-
-      setUser(data.user);
+      const createdUser = await authService.register(values);
+      setUser(createdUser);
+      toastService.success(
+        `Welcome to Orderly, ${createdUser.firstName}! Your account is ready.`,
+        'Account created',
+        5000,
+      );
       const target = redirectTo && redirectTo.startsWith('/') ? redirectTo : '/products';
       router.push(target);
       router.refresh();
-    } catch {
-      setServerError('Network error while creating your account. Please try again.');
+    } catch (err) {
+      const msg = err instanceof ApiClientError ? err.message : 'Network error while creating your account.';
+      setServerError(msg);
+      toastService.error(msg, 'Registration failed');
     }
   };
 
   return (
-    <div className="mx-auto mt-6 max-w-lg rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+    <div className="mx-auto mt-6 max-w-lg rounded-2xl border border-stone-200/90 bg-white p-6 shadow-xs">
       <h1 className="text-xl font-bold text-slate-900">Create a client account</h1>
       <p className="mt-1 text-sm text-slate-600">Register to place and track orders.</p>
 
@@ -144,7 +142,7 @@ function RegisterForm() {
           </div>
         </div>
 
-        <Button type="submit" disabled={isSubmitting} className="w-full">
+        <Button type="submit" disabled={isSubmitting} className="w-full rounded-full bg-neutral-900 hover:bg-neutral-800">
           {isSubmitting ? 'Creating account...' : 'Create account'}
         </Button>
       </form>
@@ -164,7 +162,7 @@ function RegisterForm() {
 
 export default function RegisterPage() {
   return (
-    <Suspense fallback={<div className="mx-auto mt-6 h-96 max-w-lg animate-pulse rounded-xl bg-slate-200" />}>
+    <Suspense fallback={<div className="mx-auto mt-6 h-96 max-w-lg animate-pulse rounded-2xl bg-stone-200" />}>
       <RegisterForm />
     </Suspense>
   );

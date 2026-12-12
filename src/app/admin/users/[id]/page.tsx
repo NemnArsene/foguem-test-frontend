@@ -10,10 +10,11 @@ import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { ErrorBanner, SkeletonRow } from '@/components/ui/feedback';
 import { useSession } from '@/hooks/useSession';
-import { apiFetch, ApiClientError } from '@/lib/api-client';
+import { ApiClientError } from '@/lib/api-client';
 import { formatDateTime } from '@/lib/format';
 import { REGIONS, REGION_LABELS } from '@/lib/labels';
-import type { Region, UserAuthorizationItem, UserDetail } from '@/types/api';
+import type { Region, UserAuthorizationItem, UserDetail } from '@/models';
+import { toastService, userService } from '@/services';
 
 export default function AdminUserDetailPage() {
   const params = useParams<{ id: string }>();
@@ -50,7 +51,7 @@ export default function AdminUserDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const detail = await apiFetch<UserDetail>(`/users/${params.id}`);
+      const detail = await userService.getById(params.id);
       applyUserDetail(detail);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Unable to load user details.');
@@ -102,21 +103,22 @@ export default function AdminUserDetailPage() {
     setSaveError(null);
     setSaveSuccess(null);
     try {
-      const updated = await apiFetch<UserDetail>(`/users/${userDetail.id}`, {
-        method: 'PUT',
-        body: JSON.stringify({
-          firstName: firstName.trim(),
-          lastName: lastName.trim(),
-          phone: userDetail.role === 'CLIENT' ? phone.trim() || null : null,
-          region: userDetail.role === 'CLIENT' ? region : null,
-          enabled,
-          authorizationCodes: Array.from(selectedCodes),
-        }),
+      const updated = await userService.update(userDetail.id, {
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        phone: userDetail.role === 'CLIENT' ? phone.trim() || null : null,
+        region: userDetail.role === 'CLIENT' ? region : null,
+        enabled,
+        authorizationCodes: Array.from(selectedCodes),
       });
       applyUserDetail(updated);
-      setSaveSuccess('User profile and authorizations updated successfully.');
+      const successMsg = 'User profile and authorizations updated successfully.';
+      setSaveSuccess(successMsg);
+      toastService.success(successMsg, 'User saved');
     } catch (err) {
-      setSaveError(err instanceof ApiClientError ? err.message : 'Unable to update user.');
+      const msg = err instanceof ApiClientError ? err.message : 'Unable to update user.';
+      setSaveError(msg);
+      toastService.error(msg, 'Update failed');
     } finally {
       setSaving(false);
     }

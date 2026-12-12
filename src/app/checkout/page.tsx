@@ -8,10 +8,10 @@ import { Button } from '@/components/ui/button';
 import { EmptyState, ErrorBanner, SkeletonRow } from '@/components/ui/feedback';
 import { useCartStore } from '@/hooks/useCart';
 import { useSession } from '@/hooks/useSession';
-import { apiFetch, ApiClientError } from '@/lib/api-client';
+import { ApiClientError } from '@/lib/api-client';
 import { formatCurrency } from '@/lib/format';
 import { formatRegionLabel } from '@/lib/labels';
-import type { OrderDetail } from '@/types/api';
+import { orderService, toastService } from '@/services';
 
 export default function CheckoutPage() {
   const router = useRouter();
@@ -44,19 +44,22 @@ export default function CheckoutPage() {
     setSubmitting(true);
     setError(null);
     try {
-      const order = await apiFetch<OrderDetail>('/orders', {
-        method: 'POST',
-        body: JSON.stringify({
-          items: items.map((item) => ({
-            productId: item.productId,
-            quantity: item.quantity,
-          })),
-        }),
+      const order = await orderService.placeOrder({
+        items: items.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity,
+        })),
       });
       clear();
+      toastService.success(
+        `Order ${order.orderNumber} has been placed successfully!`,
+        'Order confirmed',
+      );
       router.push(`/orders?placed=${encodeURIComponent(order.orderNumber)}`);
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Unable to place order.');
+      const msg = err instanceof ApiClientError ? err.message : 'Unable to place order.';
+      setError(msg);
+      toastService.error(msg, 'Order failed');
     } finally {
       setSubmitting(false);
     }

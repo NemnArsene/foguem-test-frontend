@@ -5,13 +5,14 @@ import { Dialog } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Select } from '@/components/ui/select';
 import { ErrorBanner } from '@/components/ui/feedback';
-import { apiFetch, ApiClientError } from '@/lib/api-client';
+import { ApiClientError } from '@/lib/api-client';
 import {
   ADMIN_CANCELLATION_REASONS,
   CANCELLATION_REASON_LABELS,
   CLIENT_CANCELLATION_REASONS,
 } from '@/lib/labels';
-import type { CancellationReason, OrderDetail } from '@/types/api';
+import type { CancellationReason, OrderDetail } from '@/models';
+import { orderService, toastService } from '@/services';
 
 export function CancelOrderDialog({
   orderId,
@@ -55,17 +56,20 @@ export function CancelOrderDialog({
     setSubmitting(true);
     setError(null);
     try {
-      const updated = await apiFetch<OrderDetail>(`/orders/${orderId}/cancel`, {
-        method: 'PATCH',
-        body: JSON.stringify({
-          reason,
-          comment: comment.trim() || null,
-        }),
+      const updated = await orderService.cancel(orderId, {
+        reason,
+        comment: comment.trim() || null,
       });
+      toastService.success(
+        `Order ${updated.orderNumber} cancelled and stock restored.`,
+        'Order cancelled',
+      );
       onCancelled(updated);
       onClose();
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Unable to cancel order.');
+      const msg = err instanceof ApiClientError ? err.message : 'Unable to cancel order.';
+      setError(msg);
+      toastService.error(msg, 'Cancellation failed');
     } finally {
       setSubmitting(false);
     }

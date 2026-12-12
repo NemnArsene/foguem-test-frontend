@@ -18,10 +18,11 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
 import { EmptyState, ErrorBanner, SkeletonRow } from '@/components/ui/feedback';
 import { useSession } from '@/hooks/useSession';
-import { apiDownload, apiFetch, ApiClientError } from '@/lib/api-client';
+import { ApiClientError } from '@/lib/api-client';
 import { formatDateTime } from '@/lib/format';
 import { formatRegionLabel } from '@/lib/labels';
-import type { PageResponse, UserRole, UserSummary } from '@/types/api';
+import type { PageResponse, UserRole, UserSummary } from '@/models';
+import { toastService, userService } from '@/services';
 
 export default function AdminUsersPage() {
   const { user: currentUser } = useSession();
@@ -41,13 +42,13 @@ export default function AdminUsersPage() {
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams();
-      if (appliedSearch) params.set('search', appliedSearch);
-      if (role) params.set('role', role);
-      params.set('page', String(page));
-      params.set('size', '10');
-      params.set('sort', 'createdAt,desc');
-      const res = await apiFetch<PageResponse<UserSummary>>(`/users?${params.toString()}`);
+      const res = await userService.list({
+        search: appliedSearch || undefined,
+        role: role || undefined,
+        page,
+        size: 10,
+        sort: 'createdAt,desc',
+      });
       setData(res);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Unable to load users.');
@@ -65,11 +66,15 @@ export default function AdminUsersPage() {
     setDeleting(true);
     setActionError(null);
     try {
-      await apiFetch<void>(`/users/${deleteTarget.id}`, { method: 'DELETE' });
+      const email = deleteTarget.email;
+      await userService.delete(deleteTarget.id);
       setDeleteTarget(null);
+      toastService.success(`User ${email} removed.`, 'User deleted');
       await fetchUsers();
     } catch (err) {
-      setActionError(err instanceof ApiClientError ? err.message : 'Unable to delete user.');
+      const msg = err instanceof ApiClientError ? err.message : 'Unable to delete user.';
+      setActionError(msg);
+      toastService.error(msg, 'Delete failed');
       setDeleteTarget(null);
     } finally {
       setDeleting(false);
@@ -79,12 +84,15 @@ export default function AdminUsersPage() {
   const handleExport = async (format: 'xlsx' | 'pdf') => {
     setActionError(null);
     try {
-      const params = new URLSearchParams({ format });
-      if (appliedSearch) params.set('search', appliedSearch);
-      if (role) params.set('role', role);
-      await apiDownload(`/users/export?${params.toString()}`, `users-export.${format}`);
+      await userService.exportFile(format, {
+        search: appliedSearch || undefined,
+        role: role || undefined,
+      });
+      toastService.success(`Users ${format.toUpperCase()} export downloaded.`);
     } catch (err) {
-      setActionError(err instanceof ApiClientError ? err.message : 'Export failed.');
+      const msg = err instanceof ApiClientError ? err.message : 'Export failed.';
+      setActionError(msg);
+      toastService.error(msg, 'Export failed');
     }
   };
 

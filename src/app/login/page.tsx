@@ -10,7 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { ErrorBanner } from '@/components/ui/feedback';
 import { useSession } from '@/hooks/useSession';
-import type { ApiErrorPayload, UserProfile } from '@/types/api';
+import { ApiClientError } from '@/lib/api-client';
+import { authService, toastService } from '@/services';
 
 const loginSchema = z.object({
   email: z.string().email('Enter a valid email address'),
@@ -46,29 +47,22 @@ function LoginForm() {
   const onSubmit = async (values: LoginFormValues) => {
     setServerError(null);
     try {
-      const response = await fetch('/api/session/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(values),
-      });
-      const data = (await response.json()) as { user?: UserProfile } & Partial<ApiErrorPayload>;
-      if (!response.ok || !data.user) {
-        setServerError(data.message || 'Invalid email or password.');
-        return;
-      }
-
-      setUser(data.user);
-      const fallback = data.user.role === 'ADMIN' ? '/admin/orders' : '/products';
+      const loggedUser = await authService.login(values);
+      setUser(loggedUser);
+      toastService.success(`Welcome back, ${loggedUser.firstName}!`, 'Signed in');
+      const fallback = loggedUser.role === 'ADMIN' ? '/admin/orders' : '/products';
       const target = redirectTo && redirectTo.startsWith('/') ? redirectTo : fallback;
       router.push(target);
       router.refresh();
-    } catch {
-      setServerError('Network error while signing in. Please try again.');
+    } catch (err) {
+      const msg = err instanceof ApiClientError ? err.message : 'Network error while signing in.';
+      setServerError(msg);
+      toastService.error(msg, 'Sign in failed');
     }
   };
 
   return (
-    <div className="mx-auto mt-8 max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
+    <div className="mx-auto mt-8 max-w-md rounded-2xl border border-stone-200/90 bg-white p-6 shadow-xs">
       <h1 className="text-xl font-bold text-slate-900">Sign in to Orderly</h1>
       <p className="mt-1 text-sm text-slate-600">Access your orders or manage the catalog.</p>
 
@@ -103,7 +97,7 @@ function LoginForm() {
           {errors.password && <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>}
         </div>
 
-        <Button type="submit" disabled={isSubmitting} className="w-full">
+        <Button type="submit" disabled={isSubmitting} className="w-full rounded-full bg-neutral-900 hover:bg-neutral-800">
           {isSubmitting ? 'Signing in...' : 'Sign in'}
         </Button>
       </form>
@@ -123,7 +117,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="mx-auto mt-8 h-80 max-w-md animate-pulse rounded-xl bg-slate-200" />}>
+    <Suspense fallback={<div className="mx-auto mt-8 h-80 max-w-md animate-pulse rounded-2xl bg-stone-200" />}>
       <LoginForm />
     </Suspense>
   );

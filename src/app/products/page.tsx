@@ -10,10 +10,11 @@ import { Input } from '@/components/ui/input';
 import { Select } from '@/components/ui/select';
 import { EmptyState, ErrorBanner, SkeletonRow } from '@/components/ui/feedback';
 import { ProductCard } from '@/components/products/ProductCard';
-import { apiFetch, ApiClientError } from '@/lib/api-client';
+import { ApiClientError } from '@/lib/api-client';
 import { formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { PageResponse, Product } from '@/types/api';
+import type { PageResponse, Product } from '@/models';
+import { productService } from '@/services';
 
 const PRICE_PRESETS = [
   { label: 'Under 50,000', min: '', max: '50000', barWidth: 'w-1/3' },
@@ -41,23 +42,15 @@ function ProductCatalogContent() {
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams();
-      const search = searchParams.get('search');
-      const minPrice = searchParams.get('minPrice');
-      const maxPrice = searchParams.get('maxPrice');
-      const inStock = searchParams.get('inStock');
-      const sort = searchParams.get('sort') ?? 'createdAt,desc';
-      const currentPage = searchParams.get('page') ?? '0';
-
-      if (search) params.set('search', search);
-      if (minPrice) params.set('minPrice', minPrice);
-      if (maxPrice) params.set('maxPrice', maxPrice);
-      if (inStock === 'true') params.set('inStock', 'true');
-      params.set('sort', sort);
-      params.set('page', currentPage);
-      params.set('size', '9');
-
-      const result = await apiFetch<PageResponse<Product>>(`/products?${params.toString()}`);
+      const result = await productService.list({
+        search: searchParams.get('search') ?? undefined,
+        minPrice: searchParams.get('minPrice') ?? undefined,
+        maxPrice: searchParams.get('maxPrice') ?? undefined,
+        inStock: searchParams.get('inStock') === 'true',
+        sort: searchParams.get('sort') ?? 'createdAt,desc',
+        page: Number(searchParams.get('page') ?? '0') || 0,
+        size: 9,
+      });
       setData(result);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Unable to load products.');

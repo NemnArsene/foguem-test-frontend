@@ -10,9 +10,10 @@ import { EmptyState, ErrorBanner, SkeletonRow } from '@/components/ui/feedback';
 import { OrderStatusBadge } from '@/components/orders/OrderStatusBadge';
 import { OrderDetailDialog } from '@/components/orders/OrderDetailDialog';
 import { CancelOrderDialog } from '@/components/orders/CancelOrderDialog';
-import { apiFetch, ApiClientError } from '@/lib/api-client';
+import { ApiClientError } from '@/lib/api-client';
 import { formatCurrency, formatDateTime } from '@/lib/format';
-import type { OrderSummary, PageResponse } from '@/types/api';
+import type { OrderSummary, PageResponse } from '@/models';
+import { orderService } from '@/services';
 
 function MyOrdersContent() {
   const searchParams = useSearchParams();
@@ -31,12 +32,12 @@ function MyOrdersContent() {
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams();
-      if (statusFilter) params.set('status', statusFilter);
-      params.set('page', String(page));
-      params.set('size', '10');
-      params.set('sort', 'createdAt,desc');
-      const res = await apiFetch<PageResponse<OrderSummary>>(`/orders?${params.toString()}`);
+      const res = await orderService.list({
+        status: statusFilter || undefined,
+        page,
+        size: 10,
+        sort: 'createdAt,desc',
+      });
       setData(res);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Unable to load your orders.');

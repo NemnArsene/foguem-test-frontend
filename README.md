@@ -8,6 +8,9 @@ Interface Next.js (App Router) + TypeScript strict pour l'application Orderly : 
 - **Expiration de session** : `middleware.ts` protège `/checkout`, `/orders` et `/admin/*` et redirige vers `/login?expired=1` si le jeton est expiré. Toute réponse `401` de l'API efface le cookie et redirige vers `/login`.
 - **Panier local** : géré via Zustand (`localStorage`), librement accessible aux visiteurs avant connexion puis conservé au retour sur `/checkout`.
 - **Statuts numériques** : table de correspondance centralisée (`src/lib/order-status.ts`) et composant `<OrderStatusBadge />` (`200` Pending, `300` Paid, `400` Cancelled).
+- **Architecture `models/` + `services/` + Toasts** :
+  - `src/models/` : modèles TypeScript fidèles aux entités et DTOs backend (`auth`, `product`, `order`, `user`, `common`).
+  - `src/services/` : couche d'appels API (`authService`, `productService`, `orderService`, `userService`) et notifications globales (`toastService` + `<Toaster />`).
 
 ## Variables d'environnement
 

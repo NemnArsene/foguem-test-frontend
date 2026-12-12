@@ -8,7 +8,8 @@ import { useCartStore } from '@/hooks/useCart';
 import { useSession } from '@/hooks/useSession';
 import { formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { Product } from '@/types/api';
+import type { Product } from '@/models';
+import { toastService } from '@/services';
 
 export function ProductCard({ product }: { product: Product }) {
   const addItem = useCartStore((state) => state.addItem);
@@ -22,6 +23,7 @@ export function ProductCard({ product }: { product: Product }) {
     if (outOfStock) return;
     addItem(product, 1);
     setAdded(true);
+    toastService.success(`Added "${product.name}" to your bag.`);
     setTimeout(() => setAdded(false), 1200);
   };
 

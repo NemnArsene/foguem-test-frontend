@@ -9,7 +9,8 @@ import {
   type ReactNode,
 } from 'react';
 import { useRouter } from 'next/navigation';
-import type { UserProfile } from '@/types/api';
+import type { UserProfile } from '@/models';
+import { authService, toastService } from '@/services';
 
 interface SessionContextValue {
   user: UserProfile | null;
@@ -29,9 +30,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refreshSession = useCallback(async () => {
     setLoading(true);
     try {
-      const response = await fetch('/api/session/me', { cache: 'no-store' });
-      const data = (await response.json()) as { user?: UserProfile | null };
-      const resolved = data.user ?? null;
+      const resolved = await authService.getMe();
       setUser(resolved);
       return resolved;
     } catch {
@@ -47,8 +46,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [refreshSession]);
 
   const logout = useCallback(async () => {
-    await fetch('/api/session/logout', { method: 'POST' });
+    await authService.logout();
     setUser(null);
+    toastService.info('You have been signed out.');
     router.push('/login');
     router.refresh();
   }, [router]);

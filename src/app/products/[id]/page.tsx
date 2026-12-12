@@ -9,11 +9,12 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { ErrorBanner, SkeletonRow } from '@/components/ui/feedback';
-import { apiFetch, ApiClientError } from '@/lib/api-client';
+import { ApiClientError } from '@/lib/api-client';
 import { formatCurrency, formatDateTime } from '@/lib/format';
 import { useCartStore } from '@/hooks/useCart';
 import { useSession } from '@/hooks/useSession';
-import type { Product } from '@/types/api';
+import type { Product } from '@/models';
+import { productService, toastService } from '@/services';
 
 export default function ProductDetailPage() {
   const params = useParams<{ id: string }>();
@@ -30,7 +31,7 @@ export default function ProductDetailPage() {
     setLoading(true);
     setError(null);
     try {
-      const data = await apiFetch<Product>(`/products/${params.id}`);
+      const data = await productService.getById(params.id);
       setProduct(data);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Unable to load product details.');
@@ -64,6 +65,7 @@ export default function ProductDetailPage() {
   const handleAddToCart = () => {
     addItem(product, quantity);
     setAdded(true);
+    toastService.success(`Added ${quantity} x "${product.name}" to your bag.`);
     setTimeout(() => setAdded(false), 1500);
   };
 

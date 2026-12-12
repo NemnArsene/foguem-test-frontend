@@ -17,10 +17,11 @@ import { EmptyState, ErrorBanner, SkeletonRow } from '@/components/ui/feedback';
 import { OrderStatusBadge } from '@/components/orders/OrderStatusBadge';
 import { OrderDetailDialog } from '@/components/orders/OrderDetailDialog';
 import { CancelOrderDialog } from '@/components/orders/CancelOrderDialog';
-import { apiDownload, apiFetch, ApiClientError } from '@/lib/api-client';
+import { ApiClientError } from '@/lib/api-client';
 import { formatCurrency, formatDateTime } from '@/lib/format';
 import { formatRegionLabel, REGIONS, REGION_LABELS } from '@/lib/labels';
-import type { OrderSummary, PageResponse } from '@/types/api';
+import type { OrderQuery, OrderSummary, PageResponse, Region } from '@/models';
+import { orderService, toastService } from '@/services';
 
 function AdminOrdersContent() {
   const router = useRouter();
@@ -43,31 +44,23 @@ function AdminOrdersContent() {
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<OrderSummary | null>(null);
 
-  const buildApiParams = useCallback(
-    (includePaging: boolean) => {
-      const params = new URLSearchParams();
-      const s = searchParams.get('search');
-      const st = searchParams.get('status');
-      const rg = searchParams.get('region');
+  const buildOrderQuery = useCallback(
+    (includePaging: boolean): OrderQuery => {
       const df = searchParams.get('dateFrom');
       const dt = searchParams.get('dateTo');
-      const minA = searchParams.get('minAmount');
-      const maxA = searchParams.get('maxAmount');
-      const pg = searchParams.get('page') ?? '0';
-
-      if (s) params.set('search', s);
-      if (st) params.set('status', st);
-      if (rg) params.set('region', rg);
-      if (df) params.set('dateFrom', `${df}T00:00:00Z`);
-      if (dt) params.set('dateTo', `${dt}T23:59:59Z`);
-      if (minA) params.set('minAmount', minA);
-      if (maxA) params.set('maxAmount', maxA);
-      params.set('sort', 'createdAt,desc');
-      if (includePaging) {
-        params.set('page', pg);
-        params.set('size', '10');
-      }
-      return params;
+      return {
+        search: searchParams.get('search') ?? undefined,
+        status: searchParams.get('status') ?? undefined,
+        region: (searchParams.get('region') as Region | null) ?? undefined,
+        dateFrom: df ? `${df}T00:00:00Z` : undefined,
+        dateTo: dt ? `${dt}T23:59:59Z` : undefined,
+        minAmount: searchParams.get('minAmount') ?? undefined,
+        maxAmount: searchParams.get('maxAmount') ?? undefined,
+        sort: 'createdAt,desc',
+        ...(includePaging
+          ? { page: Number(searchParams.get('page') ?? '0') || 0, size: 10 }
+          : {}),
+      };
     },
     [searchParams],
   );
@@ -76,15 +69,14 @@ function AdminOrdersContent() {
     setLoading(true);
     setError(null);
     try {
-      const params = buildApiParams(true);
-      const res = await apiFetch<PageResponse<OrderSummary>>(`/orders?${params.toString()}`);
+      const res = await orderService.list(buildOrderQuery(true));
       setData(res);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Unable to load orders.');
     } finally {
       setLoading(false);
     }
-  }, [buildApiParams]);
+  }, [buildOrderQuery]);
 
   useEffect(() => {
     setSearch(searchParams.get('search') ?? '');
@@ -125,21 +117,25 @@ function AdminOrdersContent() {
   const handleValidate = async (order: OrderSummary) => {
     setActionError(null);
     try {
-      await apiFetch(`/orders/${order.id}/validate`, { method: 'PATCH' });
+      await orderService.validate(order.id);
+      toastService.success(`Order ${order.orderNumber} marked as PAID.`, 'Order validated');
       await fetchOrders();
     } catch (err) {
-      setActionError(err instanceof ApiClientError ? err.message : 'Unable to validate order.');
+      const msg = err instanceof ApiClientError ? err.message : 'Unable to validate order.';
+      setActionError(msg);
+      toastService.error(msg, 'Validation failed');
     }
   };
 
   const handleExport = async (format: 'xlsx' | 'pdf') => {
     setActionError(null);
     try {
-      const params = buildApiParams(false);
-      params.set('format', format);
-      await apiDownload(`/orders/export?${params.toString()}`, `orders-export.${format}`);
+      await orderService.exportFile(format, buildOrderQuery(false));
+      toastService.success(`Orders ${format.toUpperCase()} export downloaded.`);
     } catch (err) {
-      setActionError(err instanceof ApiClientError ? err.message : 'Export failed.');
+      const msg = err instanceof ApiClientError ? err.message : 'Export failed.';
+      setActionError(msg);
+      toastService.error(msg, 'Export failed');
     }
   };
 

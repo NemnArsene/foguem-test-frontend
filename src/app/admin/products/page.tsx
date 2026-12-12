@@ -23,9 +23,10 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
 import { EmptyState, ErrorBanner, SkeletonRow } from '@/components/ui/feedback';
-import { apiDownload, apiFetch, apiUpload, ApiClientError } from '@/lib/api-client';
+import { ApiClientError } from '@/lib/api-client';
 import { formatCurrency, formatDateTime } from '@/lib/format';
-import type { PageResponse, Product, ProductImageUploadResponse } from '@/types/api';
+import type { PageResponse, Product } from '@/models';
+import { productService, toastService } from '@/services';
 
 const productSchema = z.object({
   name: z.string().min(2, 'Name must be at least 2 characters').max(150),
@@ -76,12 +77,12 @@ export default function AdminProductsPage() {
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams();
-      if (appliedSearch) params.set('search', appliedSearch);
-      params.set('page', String(page));
-      params.set('size', '10');
-      params.set('sort', 'createdAt,desc');
-      const res = await apiFetch<PageResponse<Product>>(`/products?${params.toString()}`);
+      const res = await productService.list({
+        search: appliedSearch || undefined,
+        page,
+        size: 10,
+        sort: 'createdAt,desc',
+      });
       setData(res);
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : 'Unable to load products.');
@@ -147,9 +148,7 @@ export default function AdminProductsPage() {
       let imagePublicId = existingPublicId;
 
       if (selectedFile) {
-        const formData = new FormData();
-        formData.append('file', selectedFile);
-        const uploaded = await apiUpload<ProductImageUploadResponse>('/products/upload-image', formData);
+        const uploaded = await productService.uploadImage(selectedFile);
         imageUrl = uploaded.imageUrl;
         imagePublicId = uploaded.imagePublicId;
       }
@@ -161,20 +160,18 @@ export default function AdminProductsPage() {
       };
 
       if (editingProduct) {
-        await apiFetch<Product>(`/products/${editingProduct.id}`, {
-          method: 'PUT',
-          body: JSON.stringify(payload),
-        });
+        await productService.update(editingProduct.id, payload);
+        toastService.success(`Product "${values.name}" updated.`, 'Product updated');
       } else {
-        await apiFetch<Product>('/products', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
+        await productService.create(payload);
+        toastService.success(`Product "${values.name}" created.`, 'Product created');
       }
       setFormOpen(false);
       await fetchProducts();
     } catch (err) {
-      setFormError(err instanceof ApiClientError ? err.message : 'Unable to save product.');
+      const msg = err instanceof ApiClientError ? err.message : 'Unable to save product.';
+      setFormError(msg);
+      toastService.error(msg, 'Save failed');
     }
   };
 
@@ -182,11 +179,15 @@ export default function AdminProductsPage() {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
-      await apiFetch<void>(`/products/${deleteTarget.id}`, { method: 'DELETE' });
+      const deletedName = deleteTarget.name;
+      await productService.delete(deleteTarget.id);
       setDeleteTarget(null);
+      toastService.success(`Product "${deletedName}" deleted.`, 'Product deleted');
       await fetchProducts();
     } catch (err) {
-      setError(err instanceof ApiClientError ? err.message : 'Unable to delete product.');
+      const msg = err instanceof ApiClientError ? err.message : 'Unable to delete product.';
+      setError(msg);
+      toastService.error(msg, 'Delete failed');
       setDeleteTarget(null);
     } finally {
       setDeleting(false);
@@ -196,11 +197,12 @@ export default function AdminProductsPage() {
   const handleExport = async (format: 'xlsx' | 'pdf') => {
     setExportError(null);
     try {
-      const params = new URLSearchParams({ format });
-      if (appliedSearch) params.set('search', appliedSearch);
-      await apiDownload(`/products/export?${params.toString()}`, `products-export.${format}`);
+      await productService.exportFile(format, { search: appliedSearch || undefined });
+      toastService.success(`Products ${format.toUpperCase()} export downloaded.`);
     } catch (err) {
-      setExportError(err instanceof ApiClientError ? err.message : 'Export failed.');
+      const msg = err instanceof ApiClientError ? err.message : 'Export failed.';
+      setExportError(msg);
+      toastService.error(msg, 'Export error');
     }
   };
 

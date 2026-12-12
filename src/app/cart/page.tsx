@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/ui/feedback';
 import { useCartStore } from '@/hooks/useCart';
 import { useSession } from '@/hooks/useSession';
 import { formatCurrency } from '@/lib/format';
+import { toastService } from '@/services';
 
 export default function CartPage() {
   const router = useRouter();
@@ -33,7 +34,14 @@ export default function CartPage() {
           <p className="mt-1 text-sm text-slate-600">Review your items before placing an order.</p>
         </div>
         {items.length > 0 && (
-          <Button variant="outline" size="sm" onClick={clear}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              clear();
+              toastService.info('Shopping bag cleared.');
+            }}
+          >
             Clear cart
           </Button>
         )}
@@ -93,7 +101,10 @@ export default function CartPage() {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => removeItem(item.productId)}
+                        onClick={() => {
+                          removeItem(item.productId);
+                          toastService.info(`Removed "${item.name}" from bag.`);
+                        }}
                         aria-label={`Remove ${item.name}`}
                       >
                         <Trash2 className="h-4 w-4 text-red-600" />
