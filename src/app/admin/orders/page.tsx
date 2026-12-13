@@ -8,6 +8,7 @@ import {
   FileText,
   ChevronLeft,
   ChevronRight,
+  Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -40,6 +41,7 @@ function AdminOrdersContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<'xlsx' | 'pdf' | null>(null);
 
   const [detailOrderId, setDetailOrderId] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<OrderSummary | null>(null);
@@ -91,15 +93,26 @@ function AdminOrdersContent() {
   }, [searchParams, fetchOrders]);
 
   const applyFilters = (nextPage = 0) => {
+    const safeMin = minAmount.trim();
+    const safeMax = maxAmount.trim();
+    if ((safeMin && Number(safeMin) < 0) || (safeMax && Number(safeMax) < 0)) {
+      toastService.error('Amounts cannot be negative.', 'Invalid amount filter');
+      return;
+    }
+    if (safeMin && safeMax && Number(safeMin) > Number(safeMax)) {
+      toastService.error('Minimum amount cannot be greater than maximum amount.', 'Invalid amount filter');
+      return;
+    }
+
     const params = new URLSearchParams();
     if (search.trim()) params.set('search', search.trim());
     if (status) params.set('status', status);
     if (region) params.set('region', region);
     if (dateFrom) params.set('dateFrom', dateFrom);
     if (dateTo) params.set('dateTo', dateTo);
-    if (minAmount) params.set('minAmount', minAmount);
-    if (maxAmount) params.set('maxAmount', maxAmount);
-    params.set('page', String(nextPage));
+    if (safeMin) params.set('minAmount', safeMin);
+    if (safeMax) params.set('maxAmount', safeMax);
+    params.set('page', String(Math.max(0, nextPage)));
     router.push(`/admin/orders?${params.toString()}`);
   };
 
@@ -129,6 +142,7 @@ function AdminOrdersContent() {
 
   const handleExport = async (format: 'xlsx' | 'pdf') => {
     setActionError(null);
+    setExportingFormat(format);
     try {
       await orderService.exportFile(format, buildOrderQuery(false));
       toastService.success(`Orders ${format.toUpperCase()} export downloaded.`);
@@ -136,6 +150,8 @@ function AdminOrdersContent() {
       const msg = err instanceof ApiClientError ? err.message : 'Export failed.';
       setActionError(msg);
       toastService.error(msg, 'Export failed');
+    } finally {
+      setExportingFormat(null);
     }
   };
 
@@ -148,13 +164,31 @@ function AdminOrdersContent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => void handleExport('xlsx')}>
-            <FileSpreadsheet className="h-4 w-4" />
-            Export Excel
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={exportingFormat !== null}
+            onClick={() => void handleExport('xlsx')}
+          >
+            {exportingFormat === 'xlsx' ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <FileSpreadsheet className="h-4 w-4" />
+            )}
+            {exportingFormat === 'xlsx' ? 'Exporting Excel...' : 'Export Excel'}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => void handleExport('pdf')}>
-            <FileText className="h-4 w-4" />
-            Export PDF
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={exportingFormat !== null}
+            onClick={() => void handleExport('pdf')}
+          >
+            {exportingFormat === 'pdf' ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <FileText className="h-4 w-4" />
+            )}
+            {exportingFormat === 'pdf' ? 'Exporting PDF...' : 'Export PDF'}
           </Button>
         </div>
       </div>
@@ -198,14 +232,22 @@ function AdminOrdersContent() {
             min="0"
             placeholder="Min XAF"
             value={minAmount}
-            onChange={(e) => setMinAmount(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val !== '' && Number(val) < 0) return;
+              setMinAmount(val);
+            }}
           />
           <Input
             type="number"
             min="0"
             placeholder="Max XAF"
             value={maxAmount}
-            onChange={(e) => setMaxAmount(e.target.value)}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val !== '' && Number(val) < 0) return;
+              setMaxAmount(val);
+            }}
           />
         </div>
 

@@ -1,8 +1,9 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
+import { useSearchParams } from 'next/navigation';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import {
@@ -15,17 +16,20 @@ import {
   ChevronLeft,
   ChevronRight,
   ImagePlus,
+  Loader2,
   X,
   Package,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
 import { Dialog } from '@/components/ui/dialog';
 import { EmptyState, ErrorBanner, SkeletonRow } from '@/components/ui/feedback';
 import { ApiClientError } from '@/lib/api-client';
 import { formatCurrency, formatDateTime } from '@/lib/format';
 import type { PageResponse, Product } from '@/models';
+import { PRODUCT_CATEGORIES, productCategoryLabel } from '@/models';
 import { productService, toastService } from '@/services';
 
 const productSchema = z.object({
@@ -33,19 +37,25 @@ const productSchema = z.object({
   description: z.string().max(1000).optional(),
   price: z.coerce.number().positive('Price must be strictly positive'),
   stock: z.coerce.number().int().min(0, 'Stock cannot be negative'),
+  category: z.enum(['ELECTRONICS', 'FASHION', 'HOME_LIVING', 'BEAUTY', 'SPORTS', 'OTHER']),
 });
 
 type ProductFormValues = z.infer<typeof productSchema>;
 
-export default function AdminProductsPage() {
-  const [search, setSearch] = useState('');
-  const [appliedSearch, setAppliedSearch] = useState('');
+function AdminProductsPageInner() {
+  const searchParams = useSearchParams();
+  const initialSearch = searchParams.get('search') ?? '';
+
+  const [search, setSearch] = useState(initialSearch);
+  const [appliedSearch, setAppliedSearch] = useState(initialSearch);
+  const [appliedCategory, setAppliedCategory] = useState('');
   const [page, setPage] = useState(0);
 
   const [data, setData] = useState<PageResponse<Product> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [exportingFormat, setExportingFormat] = useState<'xlsx' | 'pdf' | null>(null);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
@@ -57,6 +67,15 @@ export default function AdminProductsPage() {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
   const [existingPublicId, setExistingPublicId] = useState<string | null>(null);
+
+  // The global search in the topbar lands here with `?search=`: re-sync the
+  // filter whenever the query string changes (the page stays mounted).
+  useEffect(() => {
+    const next = searchParams.get('search') ?? '';
+    setSearch(next);
+    setAppliedSearch(next);
+    setPage(0);
+  }, [searchParams]);
 
   const {
     register,
@@ -79,6 +98,7 @@ export default function AdminProductsPage() {
     try {
       const res = await productService.list({
         search: appliedSearch || undefined,
+        category: appliedCategory || undefined,
         page,
         size: 10,
         sort: 'createdAt,desc',
@@ -89,7 +109,7 @@ export default function AdminProductsPage() {
     } finally {
       setLoading(false);
     }
-  }, [appliedSearch, page]);
+  }, [appliedSearch, appliedCategory, page]);
 
   useEffect(() => {
     void fetchProducts();
@@ -107,7 +127,7 @@ export default function AdminProductsPage() {
     setEditingProduct(null);
     setFormError(null);
     resetImageState(null, null);
-    reset({ name: '', description: '', price: 1000, stock: 10 });
+    reset({ name: '', description: '', price: 1000, stock: 10, category: 'OTHER' });
     setFormOpen(true);
   };
 
@@ -120,6 +140,7 @@ export default function AdminProductsPage() {
       description: product.description ?? '',
       price: product.price,
       stock: product.stock,
+      category: product.category ?? 'OTHER',
     });
     setFormOpen(true);
   };
@@ -196,6 +217,7 @@ export default function AdminProductsPage() {
 
   const handleExport = async (format: 'xlsx' | 'pdf') => {
     setExportError(null);
+    setExportingFormat(format);
     try {
       await productService.exportFile(format, { search: appliedSearch || undefined });
       toastService.success(`Products ${format.toUpperCase()} export downloaded.`);
@@ -203,6 +225,8 @@ export default function AdminProductsPage() {
       const msg = err instanceof ApiClientError ? err.message : 'Export failed.';
       setExportError(msg);
       toastService.error(msg, 'Export error');
+    } finally {
+      setExportingFormat(null);
     }
   };
 
@@ -217,13 +241,31 @@ export default function AdminProductsPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => void handleExport('xlsx')}>
-            <FileSpreadsheet className="h-4 w-4" />
-            Export Excel
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={exportingFormat !== null}
+            onClick={() => void handleExport('xlsx')}
+          >
+            {exportingFormat === 'xlsx' ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <FileSpreadsheet className="h-4 w-4" />
+            )}
+            {exportingFormat === 'xlsx' ? 'Exporting Excel...' : 'Export Excel'}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => void handleExport('pdf')}>
-            <FileText className="h-4 w-4" />
-            Export PDF
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={exportingFormat !== null}
+            onClick={() => void handleExport('pdf')}
+          >
+            {exportingFormat === 'pdf' ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <FileText className="h-4 w-4" />
+            )}
+            {exportingFormat === 'pdf' ? 'Exporting PDF...' : 'Export PDF'}
           </Button>
           <Button onClick={openCreateDialog}>
             <Plus className="h-4 w-4" />
@@ -249,6 +291,22 @@ export default function AdminProductsPage() {
             className="pl-9"
           />
         </div>
+        <Select
+          aria-label="Filter by category"
+          value={appliedCategory}
+          onChange={(e) => {
+            setPage(0);
+            setAppliedCategory(e.target.value);
+          }}
+          className="w-auto min-w-44"
+        >
+          <option value="">All categories</option>
+          {PRODUCT_CATEGORIES.map((category) => (
+            <option key={category.value} value={category.value}>
+              {category.label}
+            </option>
+          ))}
+        </Select>
         <Button type="submit">Search</Button>
         {appliedSearch && (
           <Button
@@ -288,6 +346,7 @@ export default function AdminProductsPage() {
                 <thead className="border-b border-slate-200 bg-slate-50 text-xs font-semibold uppercase text-slate-500">
                   <tr>
                     <th className="px-4 py-3">Product</th>
+                    <th className="px-4 py-3">Category</th>
                     <th className="px-4 py-3 text-right">Price</th>
                     <th className="px-4 py-3 text-right">Stock</th>
                     <th className="px-4 py-3">Updated</th>
@@ -317,6 +376,9 @@ export default function AdminProductsPage() {
                             )}
                           </div>
                         </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <Badge variant="neutral">{productCategoryLabel(product.category)}</Badge>
                       </td>
                       <td className="px-4 py-3 text-right font-medium text-slate-900">
                         {formatCurrency(product.price)}
@@ -444,7 +506,7 @@ export default function AdminProductsPage() {
               <label htmlFor="prod-price" className="block text-sm font-medium text-slate-700">
                 Price (XAF)
               </label>
-              <Input id="prod-price" type="number" step="0.01" className="mt-1" {...register('price')} />
+              <Input id="prod-price" type="number" min="0.01" step="0.01" className="mt-1" {...register('price')} />
               {errors.price && <p className="mt-1 text-xs text-red-600">{errors.price.message}</p>}
             </div>
 
@@ -452,9 +514,23 @@ export default function AdminProductsPage() {
               <label htmlFor="prod-stock" className="block text-sm font-medium text-slate-700">
                 Stock
               </label>
-              <Input id="prod-stock" type="number" step="1" className="mt-1" {...register('stock')} />
+              <Input id="prod-stock" type="number" min="0" step="1" className="mt-1" {...register('stock')} />
               {errors.stock && <p className="mt-1 text-xs text-red-600">{errors.stock.message}</p>}
             </div>
+          </div>
+
+          <div>
+            <label htmlFor="prod-category" className="block text-sm font-medium text-slate-700">
+              Category
+            </label>
+            <Select id="prod-category" className="mt-1" {...register('category')}>
+              {PRODUCT_CATEGORIES.map((category) => (
+                <option key={category.value} value={category.value}>
+                  {category.label}
+                </option>
+              ))}
+            </Select>
+            {errors.category && <p className="mt-1 text-xs text-red-600">{errors.category.message}</p>}
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
@@ -489,5 +565,13 @@ export default function AdminProductsPage() {
         </div>
       </Dialog>
     </div>
+  );
+}
+
+export default function AdminProductsPage() {
+  return (
+    <Suspense fallback={<SkeletonRow className="h-96 rounded-xl" />}>
+      <AdminProductsPageInner />
+    </Suspense>
   );
 }

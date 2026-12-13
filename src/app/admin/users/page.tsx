@@ -10,6 +10,7 @@ import {
   FileText,
   ChevronLeft,
   ChevronRight,
+  Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,6 +38,7 @@ export default function AdminUsersPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<UserSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [exportingFormat, setExportingFormat] = useState<'xlsx' | 'pdf' | null>(null);
 
   const fetchUsers = useCallback(async () => {
     setLoading(true);
@@ -83,6 +85,7 @@ export default function AdminUsersPage() {
 
   const handleExport = async (format: 'xlsx' | 'pdf') => {
     setActionError(null);
+    setExportingFormat(format);
     try {
       await userService.exportFile(format, {
         search: appliedSearch || undefined,
@@ -93,6 +96,8 @@ export default function AdminUsersPage() {
       const msg = err instanceof ApiClientError ? err.message : 'Export failed.';
       setActionError(msg);
       toastService.error(msg, 'Export failed');
+    } finally {
+      setExportingFormat(null);
     }
   };
 
@@ -105,13 +110,31 @@ export default function AdminUsersPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" size="sm" onClick={() => void handleExport('xlsx')}>
-            <FileSpreadsheet className="h-4 w-4" />
-            Export Excel
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={exportingFormat !== null}
+            onClick={() => void handleExport('xlsx')}
+          >
+            {exportingFormat === 'xlsx' ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <FileSpreadsheet className="h-4 w-4" />
+            )}
+            {exportingFormat === 'xlsx' ? 'Exporting Excel...' : 'Export Excel'}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => void handleExport('pdf')}>
-            <FileText className="h-4 w-4" />
-            Export PDF
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={exportingFormat !== null}
+            onClick={() => void handleExport('pdf')}
+          >
+            {exportingFormat === 'pdf' ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <FileText className="h-4 w-4" />
+            )}
+            {exportingFormat === 'pdf' ? 'Exporting PDF...' : 'Export PDF'}
           </Button>
         </div>
       </div>
