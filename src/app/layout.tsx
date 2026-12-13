@@ -14,7 +14,12 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
-      <body className="min-h-screen bg-[#f3f1ed] text-neutral-900 antialiased">
+      {/* suppressHydrationWarning: browser extensions (shortcuts, grammar tools)
+          inject attributes on <body> before React hydrates. */}
+      <body
+        className="min-h-screen bg-[#f3f1ed] text-neutral-900 antialiased"
+        suppressHydrationWarning
+      >
         <SessionProvider>
           <CartHydrator />
           <Navbar />
