@@ -6,6 +6,7 @@ import { ShoppingBag, LogOut, ClipboardList, Shield } from 'lucide-react';
 import { useCartStore } from '@/hooks/useCart';
 import { useSession } from '@/hooks/useSession';
 import { Button } from '@/components/ui/button';
+import { OrderlyLogo } from '@/components/ui/OrderlyLogo';
 import { cn } from '@/lib/utils';
 
 export function Navbar() {
@@ -29,9 +30,8 @@ export function Navbar() {
     <header className="sticky top-0 z-40 border-b border-stone-200/80 bg-[#f3f1ed]/90 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
         <div className="flex items-center gap-5">
-          <Link href="/products" className="flex items-center text-xl font-bold tracking-tight text-neutral-900">
-            <span>Orderly</span>
-            <span className="text-[#f95738]">.</span>
+          <Link href="/products" className="flex items-center">
+            <OrderlyLogo variant="light" />
           </Link>
 
           <nav className="hidden items-center gap-2 md:flex">
@@ -46,9 +46,20 @@ export function Navbar() {
             )}
             {user && user.role === 'ADMIN' && (
               <>
+                <Link
+                  href="/admin"
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-colors',
+                    pathname === '/admin'
+                      ? 'bg-neutral-900 text-white'
+                      : 'bg-white/80 text-neutral-700 hover:bg-white hover:text-neutral-900 border border-stone-200/80',
+                  )}
+                >
+                  <Shield className="h-3.5 w-3.5" />
+                  Dashboard
+                </Link>
                 {hasAuth('PRODUCT:CREATE') && (
                   <Link href="/admin/products" className={navLinkClass('/admin/products')}>
-                    <Shield className="h-3.5 w-3.5" />
                     Admin Products
                   </Link>
                 )}
@@ -126,6 +137,17 @@ export function Navbar() {
         )}
         {user && user.role === 'ADMIN' && (
           <>
+            <Link
+              href="/admin"
+              className={cn(
+                'inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-medium transition-colors',
+                pathname === '/admin'
+                  ? 'bg-neutral-900 text-white'
+                  : 'bg-white/80 text-neutral-700 hover:bg-white hover:text-neutral-900 border border-stone-200/80',
+              )}
+            >
+              Dashboard
+            </Link>
             <Link href="/admin/products" className={navLinkClass('/admin/products')}>
               Products
             </Link>
