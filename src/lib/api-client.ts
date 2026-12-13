@@ -22,9 +22,14 @@ function redirectToLoginOnExpiredSession() {
   window.location.href = `/login?${params.toString()}`;
 }
 
-export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+function buildProxyUrl(path: string): string {
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const response = await fetch(`/api/proxy${normalizedPath}`, {
+  const versionedPath = normalizedPath.startsWith('/v1/') ? normalizedPath : `/v1${normalizedPath}`;
+  return `/api/proxy${versionedPath}`;
+}
+
+export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(buildProxyUrl(path), {
     ...init,
     headers: {
       ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
@@ -53,8 +58,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
 }
 
 export async function apiUpload<T>(path: string, formData: FormData): Promise<T> {
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const response = await fetch(`/api/proxy${normalizedPath}`, {
+  const response = await fetch(buildProxyUrl(path), {
     method: 'POST',
     body: formData,
     cache: 'no-store',
@@ -75,8 +79,7 @@ export async function apiUpload<T>(path: string, formData: FormData): Promise<T>
 }
 
 export async function apiDownload(path: string, fallbackFilename: string): Promise<void> {
-  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
-  const response = await fetch(`/api/proxy${normalizedPath}`, {
+  const response = await fetch(buildProxyUrl(path), {
     method: 'GET',
     cache: 'no-store',
   });

@@ -4,7 +4,9 @@ import type { UserRole } from '@/types/api';
 export const SESSION_COOKIE_NAME = 'orderly_token';
 
 export function getApiBaseUrl(): string {
-  return (process.env.API_BASE_URL || 'http://localhost:8080').replace(/\/+$/, '');
+  return (process.env.API_BASE_URL || 'http://localhost:8080')
+    .replace(/\/+$/, '')
+    .replace(/\/api(?:\/v1)?$/, '');
 }
 
 export function buildCookieOptions(expiresAtIso?: string) {
