@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import { SessionProvider } from '@/hooks/useSession';
 import { CartHydrator } from '@/components/cart/CartHydrator';
-import { Navbar } from '@/components/layout/Navbar';
+import { AppShell } from '@/components/layout/AppShell';
 import { Toaster } from '@/components/ui/toaster';
 import './globals.css';
 
@@ -22,8 +22,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       >
         <SessionProvider>
           <CartHydrator />
-          <Navbar />
-          <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6">{children}</main>
+          <AppShell>{children}</AppShell>
           <Toaster />
         </SessionProvider>
       </body>

@@ -44,7 +44,7 @@ interface BlockAdminProps extends RouteGuardProps {
 }
 
 /** Keeps ADMIN accounts out of the client-facing pages. */
-export function BlockAdmin({ children, fallback = '/admin/orders' }: BlockAdminProps) {
+export function BlockAdmin({ children, fallback = '/admin' }: BlockAdminProps) {
   const { user, loading } = useSession();
   const router = useRouter();
   const blocked = !loading && user?.role === 'ADMIN';
