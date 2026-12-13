@@ -4,12 +4,13 @@
 import { useEffect, useState } from 'react';
 import { Package } from 'lucide-react';
 import { Dialog } from '@/components/ui/dialog';
+import { Badge } from '@/components/ui/badge';
 import { OrderStatusBadge } from '@/components/orders/OrderStatusBadge';
 import { ErrorBanner, SkeletonRow } from '@/components/ui/feedback';
 import { ApiClientError } from '@/lib/api-client';
 import { formatCurrency, formatDateTime } from '@/lib/format';
 import { formatCancellationReason, formatRegionLabel } from '@/lib/labels';
-import type { OrderDetail } from '@/models';
+import { productCategoryLabel, type OrderDetail } from '@/models';
 import { orderService } from '@/services';
 
 export function OrderDetailDialog({
@@ -114,7 +115,14 @@ export function OrderDetailDialog({
                               <Package className="h-4 w-4 text-stone-400" />
                             )}
                           </div>
-                          <span>{item.productName}</span>
+                          <div>
+                            <span className="block">{item.productName}</span>
+                            {item.productCategory && (
+                              <Badge variant="neutral" className="mt-1">
+                                {productCategoryLabel(item.productCategory)}
+                              </Badge>
+                            )}
+                          </div>
                         </div>
                       </td>
                       <td className="px-3 py-2 text-right text-slate-600">{formatCurrency(item.unitPrice)}</td>

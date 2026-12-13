@@ -17,6 +17,7 @@ function buildQueryParams(query: ProductQuery, includePagination: boolean): stri
     params.set('maxPrice', String(query.maxPrice));
   }
   if (query.inStock) params.set('inStock', 'true');
+  if (query.category) params.set('category', query.category);
   if (query.sort) params.set('sort', query.sort);
   if (includePagination) {
     params.set('page', String(query.page ?? 0));

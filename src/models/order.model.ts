@@ -1,3 +1,4 @@
+import type { ProductCategory } from './product.model';
 import type { Region } from './user.model';
 
 export type OrderStatusCode = 200 | 300 | 400;
@@ -30,6 +31,7 @@ export interface OrderItem {
   productId: string | null;
   productName: string;
   productImageUrl: string | null;
+  productCategory: ProductCategory | string | null;
   unitPrice: number;
   quantity: number;
   lineTotal: number;

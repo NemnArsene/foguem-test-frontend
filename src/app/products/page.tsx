@@ -13,8 +13,8 @@ import { ProductCard } from '@/components/products/ProductCard';
 import { ApiClientError } from '@/lib/api-client';
 import { formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { PageResponse, Product } from '@/models';
-import { productService } from '@/services';
+import { PRODUCT_CATEGORIES, productCategoryLabel, type PageResponse, type Product } from '@/models';
+import { productService, toastService } from '@/services';
 
 const PRICE_PRESETS = [
   { label: 'Under 50,000', min: '', max: '50000', barWidth: 'w-1/3' },
@@ -28,15 +28,23 @@ function ProductCatalogContent() {
   const searchParams = useSearchParams();
 
   const [searchInput, setSearchInput] = useState(searchParams.get('search') ?? '');
+  const [categoryInput, setCategoryInput] = useState(searchParams.get('category') ?? '');
   const [minPriceInput, setMinPriceInput] = useState(searchParams.get('minPrice') ?? '');
   const [maxPriceInput, setMaxPriceInput] = useState(searchParams.get('maxPrice') ?? '');
   const [inStockOnly, setInStockOnly] = useState(searchParams.get('inStock') === 'true');
   const [sortInput, setSortInput] = useState(searchParams.get('sort') ?? 'createdAt,desc');
-  const [page, setPage] = useState(() => Number(searchParams.get('page') ?? '0') || 0);
+  const [page, setPage] = useState(() => Math.max(0, Number(searchParams.get('page') ?? '0') || 0));
 
   const [data, setData] = useState<PageResponse<Product> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const sanitizeNonNegativePrice = (raw: string) => {
+    if (!raw.trim()) return '';
+    const num = Number(raw);
+    if (!Number.isFinite(num) || num < 0) return '0';
+    return raw.trim();
+  };
 
   const fetchProducts = useCallback(async () => {
     setLoading(true);
@@ -44,11 +52,12 @@ function ProductCatalogContent() {
     try {
       const result = await productService.list({
         search: searchParams.get('search') ?? undefined,
+        category: searchParams.get('category') ?? undefined,
         minPrice: searchParams.get('minPrice') ?? undefined,
         maxPrice: searchParams.get('maxPrice') ?? undefined,
         inStock: searchParams.get('inStock') === 'true',
         sort: searchParams.get('sort') ?? 'createdAt,desc',
-        page: Number(searchParams.get('page') ?? '0') || 0,
+        page: Math.max(0, Number(searchParams.get('page') ?? '0') || 0),
         size: 9,
       });
       setData(result);
@@ -61,17 +70,19 @@ function ProductCatalogContent() {
 
   useEffect(() => {
     setSearchInput(searchParams.get('search') ?? '');
+    setCategoryInput(searchParams.get('category') ?? '');
     setMinPriceInput(searchParams.get('minPrice') ?? '');
     setMaxPriceInput(searchParams.get('maxPrice') ?? '');
     setInStockOnly(searchParams.get('inStock') === 'true');
     setSortInput(searchParams.get('sort') ?? 'createdAt,desc');
-    setPage(Number(searchParams.get('page') ?? '0') || 0);
+    setPage(Math.max(0, Number(searchParams.get('page') ?? '0') || 0));
     void fetchProducts();
   }, [searchParams, fetchProducts]);
 
   const applyFilters = (
     nextPage = 0,
     overrides?: {
+      category?: string;
       minPrice?: string;
       maxPrice?: string;
       inStock?: boolean;
@@ -79,22 +90,34 @@ function ProductCatalogContent() {
     },
   ) => {
     const params = new URLSearchParams();
-    const minVal = overrides?.minPrice !== undefined ? overrides.minPrice : minPriceInput.trim();
-    const maxVal = overrides?.maxPrice !== undefined ? overrides.maxPrice : maxPriceInput.trim();
+    const categoryVal = overrides?.category !== undefined ? overrides.category : categoryInput;
+    const minVal = sanitizeNonNegativePrice(
+      overrides?.minPrice !== undefined ? overrides.minPrice : minPriceInput,
+    );
+    const maxVal = sanitizeNonNegativePrice(
+      overrides?.maxPrice !== undefined ? overrides.maxPrice : maxPriceInput,
+    );
     const stockVal = overrides?.inStock !== undefined ? overrides.inStock : inStockOnly;
     const sortVal = overrides?.sort !== undefined ? overrides.sort : sortInput;
 
+    if (minVal && maxVal && Number(minVal) > Number(maxVal)) {
+      toastService.error('Minimum price cannot be greater than maximum price.', 'Invalid price filter');
+      return;
+    }
+
     if (searchInput.trim()) params.set('search', searchInput.trim());
+    if (categoryVal) params.set('category', categoryVal);
     if (minVal) params.set('minPrice', minVal);
     if (maxVal) params.set('maxPrice', maxVal);
     if (stockVal) params.set('inStock', 'true');
     params.set('sort', sortVal);
-    params.set('page', String(nextPage));
+    params.set('page', String(Math.max(0, nextPage)));
     router.push(`/products?${params.toString()}`);
   };
 
   const resetFilters = () => {
     setSearchInput('');
+    setCategoryInput('');
     setMinPriceInput('');
     setMaxPriceInput('');
     setInStockOnly(false);
@@ -103,18 +126,21 @@ function ProductCatalogContent() {
   };
 
   const featuredProduct = data?.content.find((p) => p.stock > 0) ?? data?.content[0] ?? null;
+  const activeCategoryLabel = categoryInput ? productCategoryLabel(categoryInput) : null;
 
   return (
     <div className="space-y-8">
       {/* Editorial Hero */}
       <section className="flex flex-col justify-between gap-6 border-b border-stone-200/80 pb-6 lg:flex-row lg:items-end">
         <div>
-          <p className="text-xs font-medium text-neutral-500">Shop / All Products</p>
+          <p className="text-xs font-medium text-neutral-500">
+            Shop / {activeCategoryLabel ?? 'All Products'}
+          </p>
           <h1 className="mt-1 text-4xl font-bold tracking-tight text-neutral-900 sm:text-5xl">
-            Product Catalog
+            {activeCategoryLabel ?? 'Product Catalog'}
           </h1>
           <p className="mt-2 max-w-xl text-sm text-neutral-600">
-            Curated essentials for daily use, filtered by name, price range, and live stock availability.
+            Curated essentials for daily use, filtered by category, name, price range, and live stock availability.
           </p>
         </div>
 
@@ -152,7 +178,7 @@ function ProductCatalogContent() {
         <aside className="h-fit rounded-2xl border border-stone-200/90 bg-white p-5 shadow-2xs">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-neutral-900">Filters</h2>
-            {(searchInput || minPriceInput || maxPriceInput || inStockOnly) && (
+            {(searchInput || categoryInput || minPriceInput || maxPriceInput || inStockOnly) && (
               <button
                 type="button"
                 onClick={resetFilters}
@@ -170,6 +196,50 @@ function ProductCatalogContent() {
             }}
             className="mt-5 space-y-6"
           >
+            {/* Category Filter */}
+            <div>
+              <span className="block text-xs font-medium text-neutral-500">Category</span>
+              <div className="mt-2.5 flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCategoryInput('');
+                    applyFilters(0, { category: '' });
+                  }}
+                  className={cn(
+                    'rounded-full px-3 py-1 text-xs font-medium transition-colors',
+                    categoryInput === ''
+                      ? 'bg-neutral-900 text-white'
+                      : 'bg-stone-100 text-neutral-700 hover:bg-stone-200',
+                  )}
+                >
+                  All
+                </button>
+                {PRODUCT_CATEGORIES.map((category) => {
+                  const selected = categoryInput === category.value;
+                  return (
+                    <button
+                      key={category.value}
+                      type="button"
+                      onClick={() => {
+                        const nextCategory = selected ? '' : category.value;
+                        setCategoryInput(nextCategory);
+                        applyFilters(0, { category: nextCategory });
+                      }}
+                      className={cn(
+                        'rounded-full px-3 py-1 text-xs font-medium transition-colors',
+                        selected
+                          ? 'bg-neutral-900 text-white'
+                          : 'bg-stone-100 text-neutral-700 hover:bg-stone-200',
+                      )}
+                    >
+                      {category.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
             {/* Name Search */}
             <div>
               <label htmlFor="catalog-search" className="block text-xs font-medium text-neutral-500">
@@ -232,7 +302,11 @@ function ProductCatalogContent() {
                   placeholder="Min"
                   aria-label="Minimum price"
                   value={minPriceInput}
-                  onChange={(e) => setMinPriceInput(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val !== '' && Number(val) < 0) return;
+                    setMinPriceInput(val);
+                  }}
                   className="rounded-xl border-stone-200 bg-stone-50/70 text-xs"
                 />
                 <Input
@@ -242,7 +316,11 @@ function ProductCatalogContent() {
                   placeholder="Max"
                   aria-label="Maximum price"
                   value={maxPriceInput}
-                  onChange={(e) => setMaxPriceInput(e.target.value)}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val !== '' && Number(val) < 0) return;
+                    setMaxPriceInput(val);
+                  }}
                   className="rounded-xl border-stone-200 bg-stone-50/70 text-xs"
                 />
               </div>

@@ -6,9 +6,10 @@ import Link from 'next/link';
 import { Plus, Check, Package } from 'lucide-react';
 import { useCartStore } from '@/hooks/useCart';
 import { useSession } from '@/hooks/useSession';
+import { Badge } from '@/components/ui/badge';
 import { formatCurrency } from '@/lib/format';
 import { cn } from '@/lib/utils';
-import type { Product } from '@/models';
+import { productCategoryLabel, type Product } from '@/models';
 import { toastService } from '@/services';
 
 export function ProductCard({ product }: { product: Product }) {
@@ -55,6 +56,9 @@ export function ProductCard({ product }: { product: Product }) {
         </Link>
 
         <div className="mt-3.5 px-1">
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <Badge variant="neutral">{productCategoryLabel(product.category)}</Badge>
+          </div>
           <Link
             href={`/products/${product.id}`}
             className="line-clamp-1 text-[15px] font-semibold text-neutral-900 hover:underline"
